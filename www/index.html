@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1b1f27">
+<title>Mastermind</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  min-height:100vh;min-height:100dvh;display:flex;align-items:flex-start;justify-content:center;
+  padding:max(14px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom));
+  background:radial-gradient(circle at 50% 15%,#4a5366,#1b1f27 75%);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#2a2620;
+  -webkit-tap-highlight-color:transparent;user-select:none
+}
+.board{
+  width:min(100%,420px);padding:14px 14px 16px;border-radius:22px;
+  background:linear-gradient(180deg,#f4ecd8,#e4d6b4);
+  box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.4)
+}
+h1{margin:2px 0 12px;text-align:center;font-size:22px;letter-spacing:.22em;font-weight:800;color:#1d3f7a}
+.code{
+  display:flex;justify-content:space-around;align-items:center;padding:12px 10px;margin-bottom:14px;
+  border-radius:14px;background:#22406f;box-shadow:inset 0 4px 10px rgba(0,0,0,.45)
+}
+.rows{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:12px;background:rgba(255,255,255,.3)}
+.row.active{background:rgba(255,255,255,.8);outline:2px solid #1d3f7a}
+.num{width:18px;text-align:center;font-size:12px;font-weight:700;color:#6b6252}
+.pegs{display:flex;gap:8px;flex:1;justify-content:center}
+.fb{display:grid;grid-template-columns:repeat(2,12px);gap:4px;width:28px;flex:none}
+.k{width:12px;height:12px;border-radius:50%;background:#c9b98f;box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
+.k.b{background:radial-gradient(circle at 35% 30%,#555,#000 70%)}
+.k.w{background:radial-gradient(circle at 35% 30%,#fff,#d6d6d6 70%)}
+.slot{width:44px;height:44px;border-radius:50%;border:0;padding:0;flex:none;margin:0}
+.slot.hole{background:#c9b98f;box-shadow:inset 0 3px 6px rgba(0,0,0,.35)}
+.slot.peg{
+  background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.7) 0 6%,transparent 24%),var(--c);
+  box-shadow:0 3px 5px rgba(0,0,0,.35),inset 0 -3px 6px rgba(0,0,0,.25),inset 0 0 0 1px rgba(0,0,0,.12)
+}
+.slot.code{background:#0f1d33;box-shadow:inset 0 3px 8px rgba(0,0,0,.6);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.slot.code.peg{color:transparent}
+button.slot{cursor:pointer}
+.palette{display:flex;justify-content:space-between;gap:6px;margin-top:14px;padding:10px;border-radius:14px;background:#d8c9a4;box-shadow:inset 0 2px 6px rgba(0,0,0,.2)}
+.palette .slot{width:42px;height:42px;cursor:pointer}
+.palette button:disabled{opacity:.45;cursor:default}
+.controls{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;padding:12px 8px;border-radius:12px;border:2px solid #22406f;font-weight:700;font-size:15px;cursor:pointer;background:#22406f;color:#fff}
+.btn.alt{background:#fff;color:#22406f}
+.btn:disabled{opacity:.4;cursor:default}
+.msg{min-height:24px;margin-top:12px;text-align:center;font-weight:600;color:#1d3f7a;font-size:15px}
+details{margin-top:10px;font-size:14px;color:#4a4236}
+summary{cursor:pointer;text-align:center;font-weight:600}
+details p{margin:8px 2px;line-height:1.45}
+[hidden]{display:none!important} #levels{display:grid;grid-template-columns:repeat(2,1fr);gap:10px} .palette{flex-wrap:wrap} #menu h2{text-align:center} dialog{border:0;border-radius:12px;padding:24px} #game header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}</style>
+</head>
+<body>
+<main class="board">
+  <h1>MASTERMIND</h1>
+  <section id="menu"><h2>Level auswählen</h2><div id="levels"></div></section>
+  <section id="game" hidden><header><strong id="level"></strong><button class="btn alt" id="back">Levelauswahl</button></header>
+  <div class="code" id="code"></div>
+  <div class="rows" id="rows"></div>
+  <div class="palette" id="palette"></div>
+  <div class="controls">
+    <button class="btn alt" id="undo">Zurück</button>
+    <button class="btn" id="check">Prüfen</button>
+    <button class="btn alt" id="new">Neues Spiel</button>
+  </div>
+  <div class="msg" id="msg"></div>
+  </section><details>
+    <summary>Spielregeln</summary>
+    <p>Der Computer wählt einen geheimen Code aus vier Farben. Farben dürfen sich wiederholen. Du hast 10 Versuche, ihn zu knacken.</p>
+    <p>Nach jedem Versuch zeigen die kleinen Stifte Feedback: <b>schwarz</b> = richtige Farbe an richtiger Position, <b>weiß</b> = richtige Farbe an falscher Position. Die Reihenfolge der Stifte verrät keine Position.</p>
+  </details>
+</main><dialog id="ad"><small>Anzeige</small><h2>SchulDOT</h2><p>Die digitale Plattform für deine Schule.</p><p><a href="https://schuldot.de" target="_blank" rel="noopener">SchulDOT kennenlernen</a></p><button class="btn" onclick="this.closest('dialog').close()">Weiter zum Spiel</button></dialog>
+
+<script>
+const ALL_COLORS = [
+  { name: 'Rot',     c: '#c62828' },
+  { name: 'Blau',    c: '#1e4fc4' },
+  { name: 'Grün',    c: '#2e7d32' },
+  { name: 'Gelb',    c: '#f2c200' },
+  { name: 'Weiß',    c: '#f5f5f0' },
+  { name: 'Schwarz', c: '#161616' }, {name:'Orange', c:'#ff831a'}, {name:'Violett', c:'#9247cb'}
+];
+const ROWS = 10, LEN = 4;
+
+let COLORS = [], level = 1;
+let secret, guesses, cur, over, won;
+
+const $ = id => document.getElementById(id);
+const rnd = n => Math.floor(Math.random() * n);
+
+// Klassische Mastermind-Auswertung (Duplikate korrekt gezählt)
+function score(guess, code) {
+  let black = 0;
+  const gRest = [], cRest = [];
+  guess.forEach((g, i) => {
+    if (g === code[i]) black++;
+    else { gRest.push(g); cRest.push(code[i]); }
+  });
+  const count = {};
+  cRest.forEach(c => count[c] = (count[c] || 0) + 1);
+  let white = 0;
+  gRest.forEach(g => {
+    if (count[g] > 0) { count[g]--; white++; }
+  });
+  return { black, white };
+}
+
+function newGame() {
+  secret = Array.from({ length: LEN }, () => rnd(COLORS.length));
+  guesses = [];
+  cur = Array(LEN).fill(null);
+  over = false;
+  won = false;
+  render();
+}
+
+function check() {
+  if (over || cur.includes(null)) return;
+  const { black, white } = score(cur, secret);
+  guesses.push({ pegs: [...cur], black, white });
+  cur = Array(LEN).fill(null);
+  if (black === LEN) { over = true; won = true;
+    const wins = (Number(localStorage.getItem('wins')) || 0) + 1;
+    localStorage.setItem('wins', wins);
+    if (wins % 2 === 0) $('ad').showModal(); }
+  else if (guesses.length === ROWS) { over = true; won = false; }
+  render();
+}
+
+function undo() {
+  if (over) return;
+  for (let j = LEN - 1; j >= 0; j--) {
+    if (cur[j] !== null) { cur[j] = null; break; }
+  }
+  render();
+}
+
+function addColor(ci) {
+  if (over) return;
+  const idx = cur.indexOf(null);
+  if (idx === -1) return;
+  cur[idx] = ci;
+  render();
+}
+
+function makeSlot(tag, cls) {
+  const el = document.createElement(tag);
+  el.className = 'slot ' + cls;
+  return el;
+}
+
+function render() {
+  // Code-Feld (verdeckt bzw. aufgedeckt)
+  const codeEl = $('code');
+  codeEl.innerHTML = '';
+  for (let j = 0; j < LEN; j++) {
+    const s = makeSlot('div', 'code');
+    if (over) {
+      s.classList.add('peg');
+      s.style.setProperty('--c', COLORS[secret[j]].c);
+    } else {
+      s.textContent = '?';
+    }
+    codeEl.appendChild(s);
+  }
+
+  // Zeilen
+  const rowsEl = $('rows');
+  rowsEl.innerHTML = '';
+  const active = guesses.length;
+  for (let r = 0; r < ROWS; r++) {
+    const isGuess = r < active;
+    const isCur = r === active && !over;
+
+    const row = document.createElement('div');
+    row.className = 'row' + (isCur ? ' active' : '');
+
+    const num = document.createElement('div');
+    num.className = 'num';
+    num.textContent = r + 1;
+    row.appendChild(num);
+
+    const pegs = document.createElement('div');
+    pegs.className = 'pegs';
+    for (let j = 0; j < LEN; j++) {
+      const v = isGuess ? guesses[r].pegs[j] : (isCur ? cur[j] : null);
+      const slot = makeSlot(isCur ? 'button' : 'div', v === null ? 'hole' : 'peg');
+      if (v !== null) slot.style.setProperty('--c', COLORS[v].c);
+      if (isCur) {
+        slot.setAttribute('aria-label',
+          v === null ? `Position ${j + 1} leer` : `Position ${j + 1}: ${COLORS[v].name}, antippen zum Entfernen`);
+        slot.onclick = () => { if (!over && cur[j] !== null) { cur[j] = null; render(); } };
+      }
+      pegs.appendChild(slot);
+    }
+    row.appendChild(pegs);
+
+    const fb = document.createElement('div');
+    fb.className = 'fb';
+    const b = isGuess ? guesses[r].black : 0;
+    const w = isGuess ? guesses[r].white : 0;
+    for (let k = 0; k < LEN; k++) {
+      const key = document.createElement('div');
+      key.className = 'k' + (k < b ? ' b' : k < b + w ? ' w' : '');
+      fb.appendChild(key);
+    }
+    row.appendChild(fb);
+    rowsEl.appendChild(row);
+  }
+
+  // Buttons
+  $('check').disabled = over || cur.includes(null);
+  $('undo').disabled = over || cur.every(x => x === null);
+  document.querySelectorAll('#palette button').forEach(btn => btn.disabled = over || !cur.includes(null));
+
+  // Meldung
+  let msg;
+  if (over && won) msg = `Gewonnen! Du hast den Code in ${guesses.length} von ${ROWS} Zügen geknackt.`;
+  else if (over) msg = 'Leider verloren. Der Code ist oben aufgedeckt.';
+  else if (guesses.length === 0) msg = 'Wähle vier Farben und prüfe deine Vermutung.';
+  else msg = `Noch ${ROWS - guesses.length} ${ROWS - guesses.length === 1 ? 'Versuch' : 'Versuche'}.`;
+  $('msg').textContent = msg;
+}
+
+function buildPalette() {
+  const pal = $('palette');
+  pal.replaceChildren();
+  COLORS.forEach((col, ci) => {
+    const btn = makeSlot('button', 'peg');
+    btn.style.setProperty('--c', col.c);
+    btn.setAttribute('aria-label', col.name);
+    btn.onclick = () => addColor(ci);
+    pal.appendChild(btn);
+  });
+}
+
+$('check').onclick = check;
+$('undo').onclick = undo;
+$('new').onclick = newGame;
+
+function startLevel(number) {
+  level = number;
+  COLORS = ALL_COLORS.slice(0, level + 2);
+  $('level').textContent = 'Level ' + level + ' · ' + COLORS.length + ' Farben';
+  $('menu').hidden = true;
+  $('game').hidden = false;
+  buildPalette();
+  newGame();
+}
+$('back').onclick = () => { $('game').hidden = true; $('menu').hidden = false; };
+for (let n = 1; n <= ALL_COLORS.length - 2; n++) {
+  const button = document.createElement('button');
+  button.className = 'btn';
+  button.textContent = 'Level ' + n + ' · ' + (n + 2) + ' Farben';
+  button.onclick = () => startLevel(n);
+  $('levels').appendChild(button);
+}
+</script>
+</body>
+</html>
