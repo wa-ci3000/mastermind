@@ -9,7 +9,7 @@ jobs:
   mobile:
     name: APK, AAB und Xcode-Projekt
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,11 +42,62 @@ jobs:
             cp -a "$TMPL" ios
           fi
           test -f ios/App/App.xcodeproj/project.pbxproj
+      - name: AdMob-App-IDs
+        run: |
+          python3 - << 'PY'
+          from pathlib import Path
+          ANDROID = "ca-app-pub-3940256099942544~3347511713"
+          IOS = "ca-app-pub-3940256099942544~1458002511"
+          man = Path("android/app/src/main/AndroidManifest.xml")
+          t = man.read_text(encoding="utf-8")
+          if "APPLICATION_ID" not in t:
+              meta = (
+                  "        <meta-data\n"
+                  "            android:name=\"com.google.android.gms.ads.APPLICATION_ID\"\n"
+                  f"            android:value=\"{ANDROID}\"/>\n"
+              )
+              t = t.replace("</application>", meta + "    </application>")
+              man.write_text(t, encoding="utf-8")
+          if "android.permission.INTERNET" not in t:
+              t = man.read_text(encoding="utf-8")
+              t = t.replace("<manifest", "<manifest", 1)
+              if "android.permission.INTERNET" not in t:
+                  t = t.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <application", 1)
+                  man.write_text(t, encoding="utf-8")
+          pl = Path("ios/App/App/Info.plist")
+          p = pl.read_text(encoding="utf-8")
+          if "GADApplicationIdentifier" not in p:
+              extra = (
+                  "\t<key>GADApplicationIdentifier</key>\n"
+                  f"\t<string>{IOS}</string>\n"
+                  "\t<key>NSUserTrackingUsageDescription</key>\n"
+                  "\t<string>Diese Kennung wird genutzt, um relevante Werbung anzuzeigen.</string>\n"
+                  "\t<key>SKAdNetworkItems</key>\n"
+                  "\t<array>\n"
+                  "\t\t<dict>\n"
+                  "\t\t\t<key>SKAdNetworkIdentifier</key>\n"
+                  "\t\t\t<string>cstr6suwn9.skadnetwork</string>\n"
+                  "\t\t</dict>\n"
+                  "\t</array>\n"
+              )
+              i = p.rfind("</dict>")
+              pl.write_text(p[:i] + extra + p[i:], encoding="utf-8")
+          print("AdMob-IDs gesetzt")
+          PY
       - name: APK und AAB
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug bundleDebug --no-daemon
+          ok=0
+          for i in 1 2 3 4 5; do
+            if ./gradlew assembleDebug bundleDebug --no-daemon; then
+              ok=1
+              break
+            fi
+            echo "Gradle-Versuch $i fehlgeschlagen, warte $((i * 25))s (Maven Central antwortet oft mit 429)."
+            sleep $((i * 25))
+          done
+          test "$ok" = 1
       - name: Artefakte packen
         run: |
           mkdir -p dist
@@ -63,5 +114,6 @@ jobs:
           fail_on_unmatched_files: true
           body: |
             Debug-APK und Debug-AAB plus das Capacitor-Xcode-Projekt.
-            Auf einem Mac im Projektordner `npm ci` und `npx cap sync ios` ausführen und `ios/App/App.xcworkspace` öffnen.
+            Hinweis zeigt eine AdMob-Testanzeige. Echte IDs stehen in www/index.html und werden im Workflow ins Manifest geschrieben.
+            Auf einem Mac im Projektordner npm ci und npx cap sync ios ausführen und ios/App/App.xcworkspace öffnen.
           files: dist/*
