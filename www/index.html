@@ -1,1 +1,216 @@
-PLACEHOLDER_TOO_LARGE
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1b1f27">
+<title>Mastermind – Klassisches Brettspiel</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#2c2416}
+body{
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  padding:10px;font-family:system-ui,sans-serif;color:#2a2620
+}
+.banner{width:100%;max-width:800px;margin-bottom:10px;cursor:pointer;border-radius:8px;overflow:hidden;box-shadow:0 4px 12px #0006}
+.banner img{width:100%;height:auto;display:block}
+.board{
+  width:min(100%,480px);padding:16px;border-radius:16px;
+  background:linear-gradient(145deg,#8b5a2b,#5c3a1e);
+  box-shadow:0 12px 30px #0008, inset 0 2px 0 #a67c52;
+  border:8px solid #4a2e14
+}
+h1{margin:0 0 12px;text-align:center;font-size:24px;letter-spacing:.3em;font-weight:800;color:#f4e4c8;text-shadow:0 2px 4px #0006}
+.code{
+  display:flex;justify-content:space-around;align-items:center;padding:12px;margin-bottom:12px;
+  border-radius:12px;background:#1a120a;box-shadow:inset 0 4px 8px #0008
+}
+.rows{display:flex;flex-direction:column;gap:4px}
+.row{display:flex;align-items:center;gap:6px;padding:4px;border-radius:8px;background:rgba(255,255,255,.15)}
+.row.active{background:rgba(255,255,255,.4);outline:2px solid #f4e4c8}
+.num{width:20px;text-align:center;font-size:11px;font-weight:700;color:#d4c4a8}
+.pegs{display:flex;gap:6px;flex:1;justify-content:center}
+.fb{display:grid;grid-template-columns:repeat(2,10px);gap:3px;width:26px}
+.k{width:10px;height:10px;border-radius:50%;background:#6b5a40;box-shadow:inset 0 1px 2px #0006}
+.k.b{background:radial-gradient(circle at 35% 30%,#333,#000)}
+.k.w{background:radial-gradient(circle at 35% 30%,#fff,#ccc)}
+.slot{width:40px;height:40px;border-radius:50%;border:none;padding:0;flex:none}
+.slot.hole{background:#4a3a28;box-shadow:inset 0 3px 6px #0008}
+.slot.peg{
+  background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.8) 0 8%,transparent 30%),var(--c);
+  box-shadow:0 3px 5px #0006,inset 0 -2px 4px #0004
+}
+.slot.code{background:#0a0604;box-shadow:inset 0 3px 6px #000a;color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center}
+.slot.code.peg{color:transparent}
+button.slot{cursor:pointer}
+.palette{display:flex;justify-content:space-between;gap:4px;margin-top:12px;padding:8px;border-radius:10px;background:#6b4a2a;flex-wrap:wrap}
+.palette .slot{width:36px;height:36px}
+.controls{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.btn{flex:1;min-width:100px;padding:10px;border-radius:8px;border:2px solid #f4e4c8;font-weight:700;cursor:pointer;background:#4a2e14;color:#f4e4c8}
+.btn:disabled{opacity:.4}
+.msg{min-height:20px;margin-top:8px;text-align:center;font-weight:600;color:#f4e4c8;font-size:14px}
+#menu{text-align:center}
+#levels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+dialog{border:0;border-radius:12px;padding:20px;background:#f4e4c8;max-width:400px}
+.ad-banner{margin:10px 0;text-align:center}
+.ad-banner img{max-width:100%;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="banner" onclick="window.open('https://schuldot.de','_blank')">
+  <img src="assets/banner.jpg" alt="DOT. Die All-in-One-Schulplattform">
+</div>
+<main class="board">
+  <h1>MASTERMIND</h1>
+  <section id="menu"><h2 style="color:#f4e4c8">Level auswählen</h2><div id="levels"></div></section>
+  <section id="game" hidden>
+    <header style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong id="level" style="color:#f4e4c8"></strong>
+      <button class="btn" id="back">Zurück</button>
+    </header>
+    <div class="code" id="code"></div>
+    <div class="rows" id="rows"></div>
+    <div class="palette" id="palette"></div>
+    <div class="controls">
+      <button class="btn" id="undo">Zurück</button>
+      <button class="btn" id="check">Prüfen</button>
+      <button class="btn" id="hint">Hinweis (Werbung)</button>
+      <button class="btn" id="new">Neues Spiel</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </section>
+</main>
+<dialog id="ad">
+  <small>Anzeige</small>
+  <div class="ad-banner"><img src="assets/banner.jpg" alt="DOT"></div>
+  <h2>SchulDOT</h2>
+  <p>Die digitale All-in-One-Schulplattform.</p>
+  <p><a href="https://schuldot.de" target="_blank">schuldot.de besuchen</a></p>
+  <button class="btn" onclick="this.closest('dialog').close(); grantReward()">Weiter</button>
+</dialog>
+<script>
+const ALL_COLORS = [
+  { name: 'Rot', c: '#c62828' }, { name: 'Blau', c: '#1e4fc4' },
+  { name: 'Grün', c: '#2e7d32' }, { name: 'Gelb', c: '#f2c200' },
+  { name: 'Weiß', c: '#f5f5f0' }, { name: 'Schwarz', c: '#161616' },
+  { name: 'Orange', c: '#ff831a' }, { name: 'Violett', c: '#9247cb' }
+];
+const ROWS = 10, LEN = 4;
+let COLORS = [], level = 1, secret, guesses, cur, over, won, hints = 0;
+const $ = id => document.getElementById(id);
+const rnd = n => Math.floor(Math.random() * n);
+function score(guess, code) {
+  let black = 0; const gRest = [], cRest = [];
+  guess.forEach((g, i) => { if (g === code[i]) black++; else { gRest.push(g); cRest.push(code[i]); } });
+  const count = {}; cRest.forEach(c => count[c] = (count[c] || 0) + 1);
+  let white = 0; gRest.forEach(g => { if (count[g] > 0) { count[g]--; white++; } });
+  return { black, white };
+}
+function newGame() {
+  secret = Array.from({ length: LEN }, () => rnd(COLORS.length));
+  guesses = []; cur = Array(LEN).fill(null); over = false; won = false; hints = 0;
+  render();
+}
+function check() {
+  if (over || cur.includes(null)) return;
+  const { black, white } = score(cur, secret);
+  guesses.push({ pegs: [...cur], black, white });
+  cur = Array(LEN).fill(null);
+  if (black === LEN) { over = true; won = true; showAdOptional(); }
+  else if (guesses.length === ROWS) { over = true; won = false; }
+  render();
+}
+function showAdOptional() {
+  if (Math.random() < 0.5) $('ad').showModal();
+}
+function grantReward() {
+  hints++;
+  $('msg').textContent += ' (Verbesserung erhalten!)';
+}
+function undo() {
+  if (over) return;
+  for (let j = LEN - 1; j >= 0; j--) if (cur[j] !== null) { cur[j] = null; break; }
+  render();
+}
+function addColor(ci) {
+  if (over) return;
+  const idx = cur.indexOf(null);
+  if (idx === -1) return;
+  cur[idx] = ci;
+  render();
+}
+function makeSlot(tag, cls) {
+  const el = document.createElement(tag);
+  el.className = 'slot ' + cls;
+  return el;
+}
+function render() {
+  const codeEl = $('code'); codeEl.innerHTML = '';
+  for (let j = 0; j < LEN; j++) {
+    const s = makeSlot('div', 'code');
+    if (over) { s.classList.add('peg'); s.style.setProperty('--c', COLORS[secret[j]].c); }
+    else s.textContent = '?';
+    codeEl.appendChild(s);
+  }
+  const rowsEl = $('rows'); rowsEl.innerHTML = '';
+  const active = guesses.length;
+  for (let r = 0; r < ROWS; r++) {
+    const isGuess = r < active, isCur = r === active && !over;
+    const row = document.createElement('div'); row.className = 'row' + (isCur ? ' active' : '');
+    const num = document.createElement('div'); num.className = 'num'; num.textContent = r + 1; row.appendChild(num);
+    const pegs = document.createElement('div'); pegs.className = 'pegs';
+    for (let j = 0; j < LEN; j++) {
+      const v = isGuess ? guesses[r].pegs[j] : (isCur ? cur[j] : null);
+      const slot = makeSlot(isCur ? 'button' : 'div', v === null ? 'hole' : 'peg');
+      if (v !== null) slot.style.setProperty('--c', COLORS[v].c);
+      if (isCur) slot.onclick = () => { if (!over && cur[j] !== null) { cur[j] = null; render(); } };
+      pegs.appendChild(slot);
+    }
+    row.appendChild(pegs);
+    const fb = document.createElement('div'); fb.className = 'fb';
+    const b = isGuess ? guesses[r].black : 0, w = isGuess ? guesses[r].white : 0;
+    for (let k = 0; k < LEN; k++) {
+      const key = document.createElement('div');
+      key.className = 'k' + (k < b ? ' b' : k < b + w ? ' w' : '');
+      fb.appendChild(key);
+    }
+    row.appendChild(fb); rowsEl.appendChild(row);
+  }
+  $('check').disabled = over || cur.includes(null);
+  $('undo').disabled = over || cur.every(x => x === null);
+  document.querySelectorAll('#palette button').forEach(btn => btn.disabled = over || !cur.includes(null));
+  let msg = over && won ? `Gewonnen in ${guesses.length} Zügen!` : over ? 'Verloren. Code oben.' : `Noch ${ROWS - guesses.length} Versuche.`;
+  $('msg').textContent = msg;
+}
+function buildPalette() {
+  const pal = $('palette'); pal.replaceChildren();
+  COLORS.forEach((col, ci) => {
+    const btn = makeSlot('button', 'peg');
+    btn.style.setProperty('--c', col.c);
+    btn.onclick = () => addColor(ci);
+    pal.appendChild(btn);
+  });
+}
+$('check').onclick = check;
+$('undo').onclick = undo;
+$('new').onclick = newGame;
+$('hint').onclick = () => { $('ad').showModal(); };
+function startLevel(number) {
+  level = number;
+  COLORS = ALL_COLORS.slice(0, level + 2);
+  $('level').textContent = `Level ${level} · ${COLORS.length} Farben`;
+  $('menu').hidden = true; $('game').hidden = false;
+  buildPalette(); newGame();
+}
+$('back').onclick = () => { $('game').hidden = true; $('menu').hidden = false; };
+for (let n = 1; n <= ALL_COLORS.length - 2; n++) {
+  const button = document.createElement('button');
+  button.className = 'btn';
+  button.textContent = `Level ${n} · ${n + 2} Farben`;
+  button.onclick = () => startLevel(n);
+  $('levels').appendChild(button);
+}
+</script>
+</body>
+</html>
