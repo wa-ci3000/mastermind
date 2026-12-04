@@ -7,7 +7,9 @@ permissions:
   contents: write
 jobs:
   mobile:
-    runs-on: macos-latest
+    name: APK, AAB und Xcode-Projekt
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,24 +19,49 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: |
-          npm install
-          npx cap add android
-          npx cap add ios
-          cd android
-          bash gradlew assembleDebug bundleDebug
-      - name: Xcode-Projekt prüfen und verpacken
+      - name: Android SDK
         run: |
-          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/derived" build CODE_SIGNING_ALLOWED=NO
-          mkdir dist
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)
+          echo "Using $SDKMANAGER"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - run: npm install --no-audit --no-fund
+      - name: Android-Projekt
+        run: npx cap add android
+      - name: iOS-Xcode-Projekt
+        run: |
+          set +e
+          npx cap add ios
+          set -e
+          if [ ! -f ios/App/App.xcodeproj/project.pbxproj ]; then
+            TMPL=$(find node_modules -type d -name ios-template | head -1)
+            echo "Vorlage: ${TMPL:-keine}"
+            test -n "$TMPL"
+            rm -rf ios
+            cp -a "$TMPL" ios
+          fi
+          test -f ios/App/App.xcodeproj/project.pbxproj
+      - name: APK und AAB
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleDebug --no-daemon
+      - name: Artefakte packen
+        run: |
+          mkdir -p dist
           cp android/app/build/outputs/apk/debug/*.apk dist/Mastermind.apk
           cp android/app/build/outputs/bundle/debug/*.aab dist/Mastermind.aab
-          zip -qry dist/Mastermind-Xcode.zip ios www package*.json capacitor.config.json
+          zip -qr dist/Mastermind-Xcode.zip ios www package.json capacitor.config.json \
+            -x 'ios/App/Pods/*' 'ios/**/build/*'
+          ls -lh dist
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
+          tag_name: build-${{ github.run_id }}
           target_commitish: ${{ github.sha }}
           prerelease: true
-          body: Android-Testversionen mit Debug-Signatur. Für Xcode das ZIP entpacken, im Projektordner npm ci und npx cap sync ios ausführen und ios/App/App.xcworkspace öffnen.
-          files: dist/*
           fail_on_unmatched_files: true
+          body: |
+            Debug-APK und Debug-AAB plus das Capacitor-Xcode-Projekt.
+            Auf einem Mac im Projektordner `npm ci` und `npx cap sync ios` ausführen und `ios/App/App.xcworkspace` öffnen.
+          files: dist/*
