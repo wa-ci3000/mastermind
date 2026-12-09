@@ -98,11 +98,17 @@ jobs:
             sleep $((i * 25))
           done
           test "$ok" = 1
+      - name: Play-Store-AAB bauen
+        run: |
+          sed -i "s/testing: true/testing: false/; s@ca-app-pub-3940256099942544/5224354917@ca-app-pub-9076358522627451/8123673532@" android/app/src/main/assets/public/index.html
+          sed -i 's/ca-app-pub-3940256099942544~3347511713/ca-app-pub-9076358522627451~5612673226/g' android/app/src/main/AndroidManifest.xml
+          sed -i -E "s/versionCode [0-9]+/versionCode $((100 + GITHUB_RUN_NUMBER))/" android/app/build.gradle
+          cd android && ./gradlew bundleRelease --no-daemon
       - name: Artefakte packen
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/*.apk dist/Mastermind.apk
-          cp android/app/build/outputs/bundle/debug/*.aab dist/Mastermind.aab
+          cp android/app/build/outputs/bundle/release/*.aab dist/Masterbrain-release.aab
           zip -qr dist/Mastermind-Xcode.zip ios www package.json capacitor.config.json \
             -x 'ios/App/Pods/*' 'ios/**/build/*'
           ls -lh dist
