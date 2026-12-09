@@ -1,0 +1,52 @@
+name: Deutsche Store-Screenshots
+on:
+  push:
+    paths: [.github/workflows/store-shots.yml]
+    branches: [store/de-screenshots]
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p bundles
+          gh release download build-47357182662 --pattern '*.aab' --dir bundles || true
+          pip install playwright
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import http.server, threading, functools
+          import zipfile
+          bundles=sorted(Path("bundles").glob("*.aab"),key=lambda x: ("free" not in x.name.lower(),x.name))
+          if bundles:
+              with zipfile.ZipFile(bundles[0]) as z:
+                  prefix=next(n[:-10] for n in z.namelist() if n in ("base/assets/public/index.html","base/assets/index.html"))
+                  for n in z.namelist():
+                      if n.startswith(prefix) and not n.endswith("/"):
+                          z.extract(n,"render")
+                  root=Path("render")/prefix
+          else:
+              root=next(p.parent for p in Path(".").rglob("index.html") if "node_modules" not in str(p) and "test" not in str(p))
+          server=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root)))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          Path("screenshots-de").mkdir(exist_ok=True)
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel="chrome",args=["--enable-unsafe-swiftshader"])
+              page=browser.new_page(viewport={"width":360,"height":640},device_scale_factor=3,locale="de-DE",is_mobile=True,has_touch=True)
+              page.goto(f"http://127.0.0.1:{server.server_port}")
+              def shot(name):
+                  page.wait_for_timeout(1600)
+                  page.screenshot(path=f"screenshots-de/{name}.png")
+              shot("01-start")
+              page.locator("#levels > *").first.click()
+              shot("02-spiel")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add screenshots-de
+          git commit -m "Deutsche Smartphone-Screenshots speichern"
+          git push
