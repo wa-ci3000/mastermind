@@ -1,0 +1,36 @@
+name: Build unsigned Play release
+on:
+  push:
+    branches: [store/de-screenshots]
+    paths: [.github/workflows/play-release.yml]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+          sed -i -E 's/minSdkVersion[[:space:]]*=[[:space:]]*23/minSdkVersion = 24/' android/variables.gradle
+          grep -E 'minSdkVersion[[:space:]]*=[[:space:]]*24' android/variables.gradle
+          gradle -p android :app:bundleRelease
+          mkdir -p play-release
+          cp android/app/build/outputs/bundle/release/*.aab play-release/mastermind-release.aab
+          if unzip -Z1 play-release/*.aab | grep -Eq '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then
+            zip -qd play-release/*.aab 'META-INF/*.RSA' 'META-INF/*.SF' META-INF/MANIFEST.MF
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f play-release/*.aab
+          git commit -m "Save unsigned Play release for owner signing"
+          git push
