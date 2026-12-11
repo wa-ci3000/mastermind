@@ -314,10 +314,10 @@ async function admobPlugin() {
   const plugin = cap.Plugins && cap.Plugins.AdMob;
   if (!plugin) return null;
   if (!admobReady) {
-    let consent = await plugin.requestConsentInfo();
+    let consent = await plugin.requestConsentInfo({ tagForUnderAgeOfConsent: true });
     if (consent.status === 'REQUIRED' && consent.isConsentFormAvailable) consent = await plugin.showConsentForm();
     if (!consent.canRequestAds) return null;
-    await plugin.initialize({ initializeForTesting: AD.testing });
+    await plugin.initialize({ initializeForTesting: AD.testing, tagForChildDirectedTreatment: true, maxAdContentRating: 'General' });
     admobReady = true;
   }
   return plugin;
@@ -404,6 +404,6 @@ for (let n = 1; n <= ALL_COLORS.length - 2; n++) {
 </script>
 <button type="button" id="ad-privacy" hidden>Datenschutzoptionen</button>
 <script>
-document.addEventListener('DOMContentLoaded',async()=>{const p=window.Capacitor?.Plugins?.AdMob;if(!p)return;try{const info=await p.requestConsentInfo();const b=document.getElementById('ad-privacy');b.hidden=info.privacyOptionsRequirementStatus!=='REQUIRED';b.onclick=async()=>{admobReady=false;await p.showPrivacyOptionsForm()}}catch{}})
+document.addEventListener('DOMContentLoaded',async()=>{const p=window.Capacitor?.Plugins?.AdMob;if(!p)return;try{const info=await p.requestConsentInfo({ tagForUnderAgeOfConsent: true });const b=document.getElementById('ad-privacy');b.hidden=info.privacyOptionsRequirementStatus!=='REQUIRED';b.onclick=async()=>{admobReady=false;await p.showPrivacyOptionsForm()}}catch{}})
 </script></body>
 </html>
