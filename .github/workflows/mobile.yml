@@ -25,7 +25,7 @@ jobs:
           echo "Using $SDKMANAGER"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0"
       - run: npm install --no-audit --no-fund
       - name: Android-Projekt
         run: npx cap add android
@@ -104,6 +104,8 @@ jobs:
           sed -i 's/ca-app-pub-3940256099942544~3347511713/ca-app-pub-9076358522627451~5612673226/g' android/app/src/main/AndroidManifest.xml
           sed -i -E "s/versionCode [0-9]+/versionCode $((100 + GITHUB_RUN_NUMBER))/" android/app/build.gradle
           sed -i -E 's/minSdkVersion = [0-9]+/minSdkVersion = 24/' android/variables.gradle
+          sed -i -E 's/(compileSdkVersion|targetSdkVersion) = [0-9]+/\1 = 36/g' android/variables.gradle
+          grep -Eq 'targetSdkVersion = 36' android/variables.gradle
           grep -Eq 'minSdkVersion = 24' android/variables.gradle
           cd android && ./gradlew bundleRelease --no-daemon
       - name: Artefakte packen
